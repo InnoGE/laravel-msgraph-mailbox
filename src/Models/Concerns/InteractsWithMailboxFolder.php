@@ -9,21 +9,22 @@ use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
+use InnoGE\LaravelMsGraphMailbox\Contracts\MailboxFolder as MailboxFolderContract;
 use InnoGE\LaravelMsGraphMailbox\Contracts\MailboxMessage;
 use InnoGE\LaravelMsGraphMailbox\Enums\ChangeType;
 use InnoGE\LaravelMsGraphMailbox\MailboxModels;
 
 /**
- * Implements the MailboxFolder contract on an Eloquent model.
+ * Implements the MailboxFolder contract on an Eloquent model stored in the mailbox_folders table.
  *
- * @mixin Model
+ * @phpstan-require-extends Model
+ *
+ * @phpstan-require-implements MailboxFolderContract
  */
 trait InteractsWithMailboxFolder
 {
     public function initializeInteractsWithMailboxFolder(): void
     {
-        $this->setTable('mailbox_folders');
-        $this->mergeFillable(['mailbox', 'folder', 'change_types']);
         $this->makeHidden(['client_state_hash', 'delta_link']);
         $this->mergeCasts([
             'change_types' => AsEnumCollection::of(ChangeType::class),
@@ -35,12 +36,17 @@ trait InteractsWithMailboxFolder
         ]);
     }
 
+    public function getTable(): string
+    {
+        return 'mailbox_folders';
+    }
+
     /**
-     * @return HasMany<Model&MailboxMessage, $this>
+     * @return HasMany<Model&MailboxMessage, Model>
      */
     public function messages(): HasMany
     {
-        return $this->hasMany(MailboxModels::message(), 'mailbox_folder_id');
+        return MailboxModels::messagesOf($this);
     }
 
     public function reports(ChangeType $type): bool

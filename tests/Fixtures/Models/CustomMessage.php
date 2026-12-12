@@ -11,4 +11,8 @@ use InnoGE\LaravelMsGraphMailbox\Models\Concerns\InteractsWithMailboxMessage;
 final class CustomMessage extends Model implements MailboxMessage
 {
     use InteractsWithMailboxMessage;
+
+    protected $table = 'messages';
+
+    public $timestamps = true;
 }

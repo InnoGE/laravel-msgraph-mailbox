@@ -248,19 +248,18 @@ class MailboxFolder extends Model implements MailboxFolderContract
 }
 ```
 
-Then set your classes in the `models` option of the `config/msgraph-mailbox.php` configuration file. The message model
-implements `Contracts\MailboxMessage` with the `InteractsWithMailboxMessage` trait:
+Then set your class in the `models` option of the `config/msgraph-mailbox.php` configuration file. A message model
+implements `Contracts\MailboxMessage` with the `InteractsWithMailboxMessage` trait and goes under `message`:
 
 ```php
 'models' => [
     'folder' => \App\Models\MailboxFolder::class,
-    'message' => \InnoGE\LaravelMsGraphMailbox\Models\MailboxMessage::class,
 ],
 ```
 
-Your models keep the package's table names. Messages are stored on the folder model's connection unless the message
-model sets its own, so with a custom `$connection` run the published migration on that connection too, by setting the
-same `$connection` in the migration.
+Your models keep the package's table names. Messages are stored on the folder model's connection, a message model with
+a different connection is rejected, so with a custom `$connection` run the published migration on that connection too,
+by setting the same `$connection` in the migration.
 
 <a name="receiving-messages"></a>
 ## Receiving Messages

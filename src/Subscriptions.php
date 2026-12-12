@@ -34,7 +34,8 @@ final readonly class Subscriptions
 
         foreach ($this->mailboxes->observed() as $mailbox) {
             foreach ($mailbox->folders as $folder) {
-                $row = MailboxModels::folders()->firstOrNew(['mailbox' => $mailbox->address, 'folder' => Folders::key($folder)]);
+                $key = ['mailbox' => $mailbox->address, 'folder' => Folders::key($folder)];
+                $row = MailboxModels::folders()->where($key)->first() ?? MailboxModels::folders()->newModelInstance()->forceFill($key);
                 $row->change_types = collect($mailbox->changeTypes);
                 $changeTypesChanged = $row->exists && $row->isDirty('change_types');
 

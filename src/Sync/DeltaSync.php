@@ -105,7 +105,7 @@ final readonly class DeltaSync
         $items = array_filter($items, fn (mixed $item) => is_array($item) && is_string($item['id'] ?? null));
 
         $tracked = [];
-        MailboxModels::messagesOf($folder)
+        MailboxModels::messagesOf($folder)->getQuery()
             ->whereIn('message_id', array_column($items, 'id'))
             ->each(function (MailboxMessage $message) use (&$tracked): void {
                 $tracked[$message->message_id] = $message;
@@ -136,7 +136,7 @@ final readonly class DeltaSync
         if ($tracked === null) {
             $this->record(
                 $folder,
-                fn () => MailboxModels::messagesOf($folder)->create(['mailbox_folder_id' => $folder->id, 'message_id' => $messageId, 'change_key' => $changeKey, 'seen_at' => $seenAt]),
+                fn () => MailboxModels::messagesOf($folder)->forceCreate(['message_id' => $messageId, 'change_key' => $changeKey, 'seen_at' => $seenAt]),
                 $folder->reports(ChangeType::Created) ? new MessageReceived($folder->mailbox, $folder->folder, $messageId) : null,
             );
 
@@ -147,7 +147,7 @@ final readonly class DeltaSync
 
         $this->record(
             $folder,
-            fn () => $tracked->update(['change_key' => $changeKey, 'seen_at' => $seenAt]),
+            fn () => $tracked->forceFill(['change_key' => $changeKey, 'seen_at' => $seenAt])->save(),
             $changed && $folder->reports(ChangeType::Updated) ? new MessageChanged($folder->mailbox, $folder->folder, $messageId) : null,
         );
     }
@@ -201,15 +201,15 @@ final readonly class DeltaSync
 
     private function removeUnseen(MailboxFolder $folder): void
     {
-        MailboxModels::messagesOf($folder)
+        MailboxModels::messagesOf($folder)->getQuery()
             ->where('seen_at', '<', $folder->walk_started_at)
             ->eachById(fn (MailboxMessage $tracked) => $this->remove($folder, $tracked));
     }
 
     private function record(MailboxFolder $folder, Closure $write, ?MessageEvent $event): void
     {
-        // The write and its event commit together on the messages' connection, which an app model may set.
-        MailboxModels::messagesOf($folder)->getConnection()->transaction(function () use ($write, $event): void {
+        // The write and its event commit together on the models' connection, which an app model may set.
+        $folder->getConnection()->transaction(function () use ($write, $event): void {
             $write();
 
             if ($event !== null) {

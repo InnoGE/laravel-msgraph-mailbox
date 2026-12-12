@@ -6,6 +6,7 @@ namespace InnoGE\LaravelMsGraphMailbox;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use InnoGE\LaravelMsGraphMailbox\Contracts\MailboxFolder as MailboxFolderContract;
 use InnoGE\LaravelMsGraphMailbox\Contracts\MailboxMessage as MailboxMessageContract;
 use InnoGE\LaravelMsGraphMailbox\Exceptions\InvalidConfigurationException;
@@ -15,6 +16,15 @@ use InnoGE\LaravelMsGraphMailbox\Models\MailboxMessage;
 /** @internal */
 final class MailboxModels
 {
+    /**
+     * Fails fast on a misconfigured model, so a typo surfaces at boot instead of in a queued job.
+     */
+    public static function validate(): void
+    {
+        self::folder();
+        self::message();
+    }
+
     /**
      * @return class-string<Model&MailboxFolderContract>
      */
@@ -36,18 +46,24 @@ final class MailboxModels
      */
     public static function folders(?string $mailbox = null): Builder
     {
-        return self::folder()::query()->when($mailbox !== null, fn (Builder $query) => $query->where('mailbox', ObservedMailbox::normalize((string) $mailbox)));
+        return self::folder()::query()->when($mailbox, fn (Builder $query, string $mailbox) => $query->where('mailbox', ObservedMailbox::normalize($mailbox)));
     }
 
     /**
-     * The folder's tracked messages, stored on the folder's connection unless the message model names
-     * its own.
+     * The folder's tracked messages. They share the folder's connection: the foreign key, its cascade and
+     * the sync transaction only hold within one database.
      *
-     * @return Builder<Model&MailboxMessageContract>
+     * @return HasMany<Model&MailboxMessageContract, Model>
      */
-    public static function messagesOf(MailboxFolderContract $folder): Builder
+    public static function messagesOf(MailboxFolderContract $folder): HasMany
     {
-        return $folder->hasMany(self::message(), 'mailbox_folder_id')->getQuery();
+        $messages = $folder->hasMany(self::message(), 'mailbox_folder_id');
+
+        if ($messages->getRelated()->getConnectionName() !== $folder->getConnectionName()) {
+            throw new InvalidConfigurationException('models.message', 'the message model must use the folder model\'s connection');
+        }
+
+        return $messages;
     }
 
     /**

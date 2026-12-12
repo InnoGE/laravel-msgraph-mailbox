@@ -12,4 +12,6 @@ use InnoGE\LaravelMsGraphMailbox\Models\Concerns\InteractsWithMailboxFolder;
 final class MailboxFolder extends Model implements MailboxFolderContract
 {
     use InteractsWithMailboxFolder;
+
+    protected $fillable = ['mailbox', 'folder', 'change_types'];
 }

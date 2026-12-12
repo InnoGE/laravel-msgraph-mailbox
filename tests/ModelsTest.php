@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -13,6 +14,7 @@ use InnoGE\LaravelMsGraphMailbox\Events\MessageReceived;
 use InnoGE\LaravelMsGraphMailbox\Exceptions\InvalidConfigurationException;
 use InnoGE\LaravelMsGraphMailbox\Jobs\SyncFolder;
 use InnoGE\LaravelMsGraphMailbox\MailboxModels;
+use InnoGE\LaravelMsGraphMailbox\Models\Concerns\InteractsWithMailboxMessage;
 use InnoGE\LaravelMsGraphMailbox\Models\MailboxFolder;
 use InnoGE\LaravelMsGraphMailbox\Models\MailboxMessage;
 use InnoGE\LaravelMsGraphMailbox\Subscriptions;
@@ -75,10 +77,30 @@ it('refuses to boot with an invalid model', function () {
 })->throws(InvalidConfigurationException::class, 'msgraph-mailbox.models.folder is invalid');
 
 it('stores app models in the package tables', function () {
+    // The fixtures set their own table and timestamps, the package's must win.
     expect((new CustomFolder)->getTable())->toBe('mailbox_folders')
         ->and((new CustomMessage)->getTable())->toBe('mailbox_messages')
         ->and((new CustomMessage)->usesTimestamps())->toBeFalse()
         ->and((new CustomFolder)->messages()->getForeignKeyName())->toBe('mailbox_folder_id');
+});
+
+it('leaves mass assignment to the app model', function () {
+    expect((new CustomFolder)->isFillable('notes'))->toBeTrue()
+        ->and((new CustomMessage)->isFillable('message_id'))->toBeFalse();
+});
+
+it('rejects a message model on another connection than the folder', function () {
+    $message = new class extends Model implements MailboxMessageContract
+    {
+        use InteractsWithMailboxMessage;
+
+        protected $connection = 'mail';
+    };
+    config()->set('database.connections.mail', ['driver' => 'sqlite', 'database' => ':memory:']);
+    config()->set('msgraph-mailbox.models.message', $message::class);
+
+    expect(fn () => (new MailboxFolder)->messages())
+        ->toThrow(InvalidConfigurationException::class, "msgraph-mailbox.models.message is invalid: the message model must use the folder model's connection.");
 });
 
 describe('with app models', function () {

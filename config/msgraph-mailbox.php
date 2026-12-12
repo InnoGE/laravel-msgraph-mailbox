@@ -1,8 +1,5 @@
 <?php
 
-use InnoGE\LaravelMsGraphMailbox\Models\MailboxFolder;
-use InnoGE\LaravelMsGraphMailbox\Models\MailboxMessage;
-
 return [
 
     /*
@@ -163,10 +160,11 @@ return [
     /*
      * The Eloquent models that store the observed folders and the messages the delta sync has seen.
      * To use your own, implement the Contracts\MailboxFolder or Contracts\MailboxMessage interface
-     * with the matching InteractsWithMailboxFolder or InteractsWithMailboxMessage trait.
+     * with the matching InteractsWithMailboxFolder or InteractsWithMailboxMessage trait. Null uses the
+     * package's model.
      */
     'models' => [
-        'folder' => MailboxFolder::class,
-        'message' => MailboxMessage::class,
+        'folder' => null,
+        'message' => null,
     ],
 ];

@@ -11,4 +11,8 @@ use InnoGE\LaravelMsGraphMailbox\Models\Concerns\InteractsWithMailboxFolder;
 final class CustomFolder extends Model implements MailboxFolder
 {
     use InteractsWithMailboxFolder;
+
+    protected $table = 'folders';
+
+    protected $guarded = [];
 }
